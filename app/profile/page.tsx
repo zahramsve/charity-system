@@ -6,7 +6,7 @@ import { Label } from "@/components/ui/label"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Separator } from "@/components/ui/separator"
-import { Edit, Save, X, Mail, Phone, Calendar, MapPin } from "lucide-react"
+import { Edit, Save, X, Mail, Phone, Calendar, MapPin, IdCard } from "lucide-react"
 
 const userProfile = {
   id: 1,
@@ -84,8 +84,12 @@ export default function ProfilePage() {
                         <span>عضویت: {userProfile.joinDate}</span>
                       </div>
                       <div className="flex items-center gap-2">
-                        <MapPin className="h-4 w-4 text-muted-foreground" />
+                        <IdCard className="h-4 w-4 text-muted-foreground" />
                         <span>کد ملی: {userProfile.nationalId}</span>
+                      </div>
+                      <div className="flex items-center gap-2 md:col-span-2">
+                        <MapPin className="h-4 w-4 text-muted-foreground" />
+                        <span>{userProfile.address}</span>
                       </div>
                     </div>
                   </div>
@@ -99,13 +103,13 @@ export default function ProfilePage() {
                       <Label htmlFor="name" className="text-sm font-medium">
                         نام و نام خانوادگی
                       </Label>
-                      <Input id="name" value={userProfile.name} className="mt-1" />
+                      <Input id="name" defaultValue={userProfile.name} className="mt-1" />
                     </div>
                     <div>
                       <Label htmlFor="email" className="text-sm font-medium">
                         ایمیل
                       </Label>
-                      <Input id="email" type="email" value={userProfile.email} className="mt-1" />
+                      <Input id="email" type="email" defaultValue={userProfile.email} className="mt-1" />
                     </div>
                   </div>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -113,20 +117,20 @@ export default function ProfilePage() {
                       <Label htmlFor="phone" className="text-sm font-medium">
                         شماره تماس
                       </Label>
-                      <Input id="phone" value={userProfile.phone} className="mt-1" />
+                      <Input id="phone" defaultValue={userProfile.phone} className="mt-1" />
                     </div>
                     <div>
                       <Label htmlFor="nationalId" className="text-sm font-medium">
                         کد ملی
                       </Label>
-                      <Input id="nationalId" value={userProfile.nationalId} className="mt-1" />
+                      <Input id="nationalId" defaultValue={userProfile.nationalId} className="mt-1" />
                     </div>
                   </div>
                   <div>
                     <Label htmlFor="address" className="text-sm font-medium">
                       آدرس
                     </Label>
-                    <Input id="address" value={userProfile.address} className="mt-1" />
+                    <Input id="address" defaultValue={userProfile.address} className="mt-1" />
                   </div>
                 </div>
 
@@ -180,7 +184,7 @@ export default function ProfilePage() {
                         <div className="font-medium text-sm">{activity.action}</div>
                         <div className="text-xs text-muted-foreground">{activity.date}</div>
                       </div>
-                      {activity.amount && (
+                      {activity.amount != null && (
                         <div className="text-sm font-semibold text-green-600">
                           {activity.amount.toLocaleString()} تومان
                         </div>

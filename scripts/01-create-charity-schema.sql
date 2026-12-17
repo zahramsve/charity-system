@@ -15,7 +15,7 @@ CREATE TABLE IF NOT EXISTS users (
 CREATE TABLE IF NOT EXISTS donations (
   id SERIAL PRIMARY KEY,
   user_id INTEGER REFERENCES users(id),
-  amount DECIMAL(10,2) NOT NULL,
+  amount DECIMAL(15,2) NOT NULL,
   currency VARCHAR(3) DEFAULT 'IRR',
   status VARCHAR(20) DEFAULT 'pending',
   donation_type VARCHAR(50) DEFAULT 'one-time',
@@ -29,7 +29,7 @@ CREATE TABLE IF NOT EXISTS transactions (
   id SERIAL PRIMARY KEY,
   donation_id INTEGER REFERENCES donations(id),
   transaction_type VARCHAR(20) NOT NULL,
-  amount DECIMAL(10,2) NOT NULL,
+  amount DECIMAL(15,2) NOT NULL,
   status VARCHAR(20) DEFAULT 'completed',
   reference_number VARCHAR(100),
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
@@ -40,8 +40,8 @@ CREATE TABLE IF NOT EXISTS campaigns (
   id SERIAL PRIMARY KEY,
   title VARCHAR(255) NOT NULL,
   description TEXT,
-  goal_amount DECIMAL(10,2),
-  raised_amount DECIMAL(10,2) DEFAULT 0,
+  goal_amount DECIMAL(15,2),
+  raised_amount DECIMAL(15,2) DEFAULT 0,
   status VARCHAR(20) DEFAULT 'active',
   start_date DATE,
   end_date DATE,

@@ -65,18 +65,20 @@ export function Sidebar() {
             const isActive = pathname === item.href
 
             return (
-              <Link key={item.href} href={item.href}>
-                <Button
-                  variant={isActive ? "default" : "ghost"}
-                  className={cn(
-                    "w-full justify-start gap-3 text-right",
-                    isActive && "bg-primary text-primary-foreground",
-                  )}
-                >
+              <Button
+                key={item.href}
+                asChild
+                variant={isActive ? "default" : "ghost"}
+                className={cn(
+                  "w-full justify-start gap-3 text-right",
+                  isActive && "bg-primary text-primary-foreground",
+                )}
+              >
+                <Link href={item.href} aria-current={isActive ? "page" : undefined}>
                   <Icon className="h-4 w-4" />
                   {item.title}
-                </Button>
-              </Link>
+                </Link>
+              </Button>
             )
           })}
         </nav>

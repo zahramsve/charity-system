@@ -1,3 +1,6 @@
+"use client"
+
+import { useState } from "react"
 import { Sidebar } from "@/components/sidebar"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -6,7 +9,19 @@ import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Search, Download, FileText, BarChart3, TrendingUp, Calendar, Filter } from "lucide-react"
-import { XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar, PieChart, Pie, Cell } from "recharts"
+import {
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  Legend,
+  ResponsiveContainer,
+  BarChart,
+  Bar,
+  PieChart,
+  Pie,
+  Cell,
+} from "recharts"
 
 const monthlyReports = [
   {
@@ -14,9 +29,9 @@ const monthlyReports = [
     title: "گزارش ماهانه خرداد",
     type: "ماهانه",
     status: "آماده",
-    date: "1403/06/30",
+    date: "1403/03/31",
     totalDonations: 2500000,
-    donorsCount: 15,
+    donorsCount: 25,
     transactionsCount: 25,
   },
   {
@@ -24,7 +39,7 @@ const monthlyReports = [
     title: "گزارش ماهانه اردیبهشت",
     type: "ماهانه",
     status: "آماده",
-    date: "1403/05/31",
+    date: "1403/02/31",
     totalDonations: 1800000,
     donorsCount: 12,
     transactionsCount: 18,
@@ -65,7 +80,41 @@ const topDonors = [
   { name: "حسن کریمی", amount: 750000, donations: 2 },
 ]
 
+// Sample data is for 1403; replace with the real current Persian year when data comes from the API
+const CURRENT_YEAR = 1403
+
+const formatShort = (value: number) =>
+  value >= 1000000 ? `${(value / 1000000).toFixed(1)}M` : `${Math.round(value / 1000)}K`
+
 export default function ReportsPage() {
+  const [activeTab, setActiveTab] = useState("overview")
+  const [search, setSearch] = useState("")
+  const [typeFilter, setTypeFilter] = useState("")
+  const [rangeFilter, setRangeFilter] = useState("")
+
+  // Filters only apply to the list tabs, so jump to the reports list when one is used from a chart tab
+  const showListTab = () => {
+    if (activeTab !== "generated" && activeTab !== "donors") setActiveTab("generated")
+  }
+
+  const query = search.trim().toLowerCase()
+  const filteredReports = monthlyReports.filter((r) => {
+    const year = Number(r.date.split("/")[0])
+    const matchesSearch = !query || r.title.toLowerCase().includes(query)
+    const matchesType = !typeFilter || typeFilter === "all" || r.type === typeFilter
+    const matchesRange =
+      !rangeFilter ||
+      rangeFilter === "all" ||
+      (rangeFilter === "current-year" && year === CURRENT_YEAR) ||
+      (rangeFilter === "last-year" && year === CURRENT_YEAR - 1)
+    return matchesSearch && matchesType && matchesRange
+  })
+  const filteredDonors = topDonors.filter((d) => !query || d.name.toLowerCase().includes(query))
+
+  const totalIncome = monthlyTrends.reduce((sum, m) => sum + m.donations, 0)
+  const totalDonors = monthlyTrends.reduce((sum, m) => sum + m.donors, 0)
+  const averageDonation = totalDonors > 0 ? totalIncome / totalDonors : 0
+
   return (
     <div className="flex h-screen bg-background">
       <Sidebar />
@@ -92,26 +141,45 @@ export default function ReportsPage() {
           <div className="flex items-center gap-4 mb-6">
             <div className="relative flex-1 max-w-md">
               <Search className="absolute right-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
-              <Input placeholder="جستجو در گزارش‌ها..." className="pr-10" />
+              <Input
+                placeholder="جستجو در گزارش‌ها و خیرین..."
+                className="pr-10"
+                value={search}
+                onChange={(e) => {
+                  setSearch(e.target.value)
+                  showListTab()
+                }}
+              />
             </div>
-            <Select>
+            <Select
+              value={typeFilter}
+              onValueChange={(value) => {
+                setTypeFilter(value)
+                setActiveTab("generated")
+              }}
+            >
               <SelectTrigger className="w-40">
                 <SelectValue placeholder="نوع گزارش" />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">همه</SelectItem>
-                <SelectItem value="monthly">ماهانه</SelectItem>
-                <SelectItem value="yearly">سالانه</SelectItem>
-                <SelectItem value="custom">سفارشی</SelectItem>
+                <SelectItem value="ماهانه">ماهانه</SelectItem>
+                <SelectItem value="سالانه">سالانه</SelectItem>
+                <SelectItem value="سفارشی">سفارشی</SelectItem>
               </SelectContent>
             </Select>
-            <Select>
+            <Select
+              value={rangeFilter}
+              onValueChange={(value) => {
+                setRangeFilter(value)
+                setActiveTab("generated")
+              }}
+            >
               <SelectTrigger className="w-40">
                 <SelectValue placeholder="بازه زمانی" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="current-month">ماه جاری</SelectItem>
-                <SelectItem value="last-month">ماه گذشته</SelectItem>
+                <SelectItem value="all">همه</SelectItem>
                 <SelectItem value="current-year">سال جاری</SelectItem>
                 <SelectItem value="last-year">سال گذشته</SelectItem>
               </SelectContent>
@@ -119,7 +187,7 @@ export default function ReportsPage() {
           </div>
         </div>
 
-        <Tabs defaultValue="overview" className="space-y-6">
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
           <TabsList className="grid w-full grid-cols-4">
             <TabsTrigger value="overview">نمای کلی</TabsTrigger>
             <TabsTrigger value="financial">گزارش مالی</TabsTrigger>
@@ -135,7 +203,7 @@ export default function ReportsPage() {
                   <div className="flex items-center justify-between">
                     <div>
                       <p className="text-sm text-blue-600 font-medium">کل دریافتی</p>
-                      <p className="text-2xl font-bold text-blue-700">18.2M</p>
+                      <p className="text-2xl font-bold text-blue-700">{formatShort(totalIncome)}</p>
                       <p className="text-xs text-blue-600">تومان</p>
                     </div>
                     <TrendingUp className="h-8 w-8 text-blue-500" />
@@ -147,7 +215,7 @@ export default function ReportsPage() {
                   <div className="flex items-center justify-between">
                     <div>
                       <p className="text-sm text-green-600 font-medium">تعداد خیرین</p>
-                      <p className="text-2xl font-bold text-green-700">142</p>
+                      <p className="text-2xl font-bold text-green-700">{totalDonors}</p>
                       <p className="text-xs text-green-600">نفر</p>
                     </div>
                     <BarChart3 className="h-8 w-8 text-green-500" />
@@ -171,7 +239,7 @@ export default function ReportsPage() {
                   <div className="flex items-center justify-between">
                     <div>
                       <p className="text-sm text-purple-600 font-medium">میانگین کمک</p>
-                      <p className="text-2xl font-bold text-purple-700">128K</p>
+                      <p className="text-2xl font-bold text-purple-700">{formatShort(averageDonation)}</p>
                       <p className="text-xs text-purple-600">تومان</p>
                     </div>
                     <Calendar className="h-8 w-8 text-purple-500" />
@@ -213,7 +281,7 @@ export default function ReportsPage() {
                         outerRadius={100}
                         fill="#8884d8"
                         dataKey="value"
-                        label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
+                        label={({ name, percent }) => `${name} ${((percent ?? 0) * 100).toFixed(0)}%`}
                       >
                         {donationsByCategory.map((entry, index) => (
                           <Cell key={`cell-${index}`} fill={entry.color} />
@@ -239,7 +307,8 @@ export default function ReportsPage() {
                     <CartesianGrid strokeDasharray="3 3" />
                     <XAxis dataKey="month" />
                     <YAxis tickFormatter={(value) => `${(value / 1000000).toFixed(1)}M`} />
-                    <Tooltip formatter={(value) => [`${Number(value).toLocaleString()} تومان`, ""]} />
+                    <Tooltip formatter={(value, name) => [`${Number(value).toLocaleString()} تومان`, name]} />
+                    <Legend />
                     <Bar dataKey="donations" fill="#10b981" name="درآمد" />
                     <Bar dataKey="expenses" fill="#ef4444" name="هزینه" />
                   </BarChart>
@@ -267,11 +336,18 @@ export default function ReportsPage() {
                       </tr>
                     </thead>
                     <tbody>
-                      {topDonors.map((donor, index) => (
-                        <tr key={index} className="border-b border-border hover:bg-muted/50 transition-colors">
+                      {filteredDonors.length === 0 && (
+                        <tr>
+                          <td colSpan={5} className="p-8 text-center text-muted-foreground">
+                            خیری با این نام پیدا نشد
+                          </td>
+                        </tr>
+                      )}
+                      {filteredDonors.map((donor) => (
+                        <tr key={donor.name} className="border-b border-border hover:bg-muted/50 transition-colors">
                           <td className="p-3">
                             <Badge variant="outline" className="w-8 h-8 rounded-full flex items-center justify-center">
-                              {index + 1}
+                              {topDonors.indexOf(donor) + 1}
                             </Badge>
                           </td>
                           <td className="p-3 font-medium">{donor.name}</td>
@@ -309,7 +385,14 @@ export default function ReportsPage() {
                       </tr>
                     </thead>
                     <tbody>
-                      {monthlyReports.map((report) => (
+                      {filteredReports.length === 0 && (
+                        <tr>
+                          <td colSpan={6} className="p-8 text-center text-muted-foreground">
+                            گزارشی با این مشخصات پیدا نشد
+                          </td>
+                        </tr>
+                      )}
+                      {filteredReports.map((report) => (
                         <tr key={report.id} className="border-b border-border hover:bg-muted/50 transition-colors">
                           <td className="p-3 font-medium">{report.title}</td>
                           <td className="p-3">

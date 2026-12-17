@@ -1,3 +1,5 @@
+"use client"
+
 import { Sidebar } from "@/components/sidebar"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -23,6 +25,13 @@ const recentDonations = [
 ]
 
 export default function Dashboard() {
+  const totalDonationsCount = recentDonations.length
+  const newDonationsCount = recentDonations.filter((d) => d.status === "در انتظار").length
+  const totalAmount = recentDonations
+    .filter((d) => d.status === "تکمیل شده")
+    .reduce((sum, d) => sum + d.amount, 0)
+  const activeDonorsCount = new Set(recentDonations.map((d) => d.donor)).size
+
   return (
     <div className="flex h-screen bg-background">
       <Sidebar />
@@ -42,7 +51,7 @@ export default function Dashboard() {
               </div>
             </CardHeader>
             <CardContent>
-              <div className="text-3xl font-bold mb-1">2</div>
+              <div className="text-3xl font-bold mb-1">{totalDonationsCount}</div>
               <p className="text-xs opacity-80 flex items-center gap-1">
                 <TrendingUp className="h-3 w-3" />
                 +20% از ماه قبل
@@ -58,7 +67,7 @@ export default function Dashboard() {
               </div>
             </CardHeader>
             <CardContent>
-              <div className="text-3xl font-bold mb-1">2</div>
+              <div className="text-3xl font-bold mb-1">{newDonationsCount}</div>
               <p className="text-xs opacity-80 flex items-center gap-1">
                 <TrendingUp className="h-3 w-3" />
                 +5% از ماه قبل
@@ -74,7 +83,7 @@ export default function Dashboard() {
               </div>
             </CardHeader>
             <CardContent>
-              <div className="text-3xl font-bold mb-1">140,000</div>
+              <div className="text-3xl font-bold mb-1">{totalAmount.toLocaleString()}</div>
               <p className="text-xs opacity-80">تومان</p>
             </CardContent>
           </Card>
@@ -87,7 +96,7 @@ export default function Dashboard() {
               </div>
             </CardHeader>
             <CardContent>
-              <div className="text-3xl font-bold mb-1">4</div>
+              <div className="text-3xl font-bold mb-1">{activeDonorsCount}</div>
               <p className="text-xs opacity-80 flex items-center gap-1">
                 <TrendingUp className="h-3 w-3" />
                 +2 نفر جدید

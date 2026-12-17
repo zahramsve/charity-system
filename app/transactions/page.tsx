@@ -1,3 +1,6 @@
+"use client"
+
+import { useState } from "react"
 import { Sidebar } from "@/components/sidebar"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -136,6 +139,24 @@ const getPaymentMethodIcon = (method: string) => {
 }
 
 export default function TransactionsPage() {
+  const [search, setSearch] = useState("")
+  const [typeFilter, setTypeFilter] = useState("")
+  const [statusFilter, setStatusFilter] = useState("")
+  const [methodFilter, setMethodFilter] = useState("")
+
+  const query = search.trim().toLowerCase()
+  const filteredTransactions = transactions.filter((t) => {
+    const matchesSearch =
+      !query ||
+      t.donor.toLowerCase().includes(query) ||
+      t.description.toLowerCase().includes(query) ||
+      t.referenceNumber.toLowerCase().includes(query)
+    const matchesType = !typeFilter || typeFilter === "all" || t.type === typeFilter
+    const matchesStatus = !statusFilter || statusFilter === "all" || t.status === statusFilter
+    const matchesMethod = !methodFilter || methodFilter === "all" || t.paymentMethod === methodFilter
+    return matchesSearch && matchesType && matchesStatus && matchesMethod
+  })
+
   const totalIncome = transactions
     .filter((t) => t.type === "دریافت" && t.status === "موفق")
     .reduce((sum, t) => sum + t.amount, 0)
@@ -173,38 +194,43 @@ export default function TransactionsPage() {
           <div className="flex items-center gap-4 mb-6">
             <div className="relative flex-1 max-w-md">
               <Search className="absolute right-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
-              <Input placeholder="جستجو در تراکنش‌ها..." className="pr-10" />
+              <Input
+                placeholder="جستجو در تراکنش‌ها..."
+                className="pr-10"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
             </div>
-            <Select>
+            <Select value={typeFilter} onValueChange={setTypeFilter}>
               <SelectTrigger className="w-40">
                 <SelectValue placeholder="نوع" />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">همه</SelectItem>
-                <SelectItem value="income">دریافت</SelectItem>
-                <SelectItem value="outcome">پرداخت</SelectItem>
+                <SelectItem value="دریافت">دریافت</SelectItem>
+                <SelectItem value="پرداخت">پرداخت</SelectItem>
               </SelectContent>
             </Select>
-            <Select>
+            <Select value={statusFilter} onValueChange={setStatusFilter}>
               <SelectTrigger className="w-40">
                 <SelectValue placeholder="وضعیت" />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">همه</SelectItem>
-                <SelectItem value="success">موفق</SelectItem>
-                <SelectItem value="pending">در انتظار</SelectItem>
-                <SelectItem value="failed">ناموفق</SelectItem>
+                <SelectItem value="موفق">موفق</SelectItem>
+                <SelectItem value="در انتظار">در انتظار</SelectItem>
+                <SelectItem value="ناموفق">ناموفق</SelectItem>
               </SelectContent>
             </Select>
-            <Select>
+            <Select value={methodFilter} onValueChange={setMethodFilter}>
               <SelectTrigger className="w-40">
                 <SelectValue placeholder="روش پرداخت" />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">همه</SelectItem>
-                <SelectItem value="card">کارت بانکی</SelectItem>
-                <SelectItem value="transfer">انتقال بانکی</SelectItem>
-                <SelectItem value="wallet">کیف پول</SelectItem>
+                <SelectItem value="کارت بانکی">کارت بانکی</SelectItem>
+                <SelectItem value="انتقال بانکی">انتقال بانکی</SelectItem>
+                <SelectItem value="کیف پول">کیف پول</SelectItem>
               </SelectContent>
             </Select>
           </div>
@@ -265,7 +291,7 @@ export default function TransactionsPage() {
         <Card className="shadow-sm">
           <CardHeader className="pb-4">
             <CardTitle className="text-xl font-semibold">فهرست تراکنش‌ها</CardTitle>
-            <p className="text-sm text-muted-foreground mt-1">مجموع {transactions.length} تراکنش</p>
+            <p className="text-sm text-muted-foreground mt-1">مجموع {filteredTransactions.length} تراکنش</p>
           </CardHeader>
           <CardContent>
             <div className="overflow-x-auto">
@@ -283,7 +309,14 @@ export default function TransactionsPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {transactions.map((transaction) => (
+                  {filteredTransactions.length === 0 && (
+                    <tr>
+                      <td colSpan={8} className="p-8 text-center text-muted-foreground">
+                        تراکنشی با این مشخصات پیدا نشد
+                      </td>
+                    </tr>
+                  )}
+                  {filteredTransactions.map((transaction) => (
                     <tr key={transaction.id} className="border-b border-border hover:bg-muted/50 transition-colors">
                       <td className="p-3">
                         <div className="font-mono text-sm">{transaction.referenceNumber}</div>
@@ -349,7 +382,7 @@ export default function TransactionsPage() {
 
             {/* Pagination */}
             <div className="flex items-center justify-between mt-6">
-              <div className="text-sm text-muted-foreground">نمایش 1 تا 6 از 6 نتیجه</div>
+              <div className="text-sm text-muted-foreground">نمایش {filteredTransactions.length} از {transactions.length} نتیجه</div>
               <div className="flex items-center gap-2">
                 <Button variant="outline" size="sm" disabled>
                   قبلی

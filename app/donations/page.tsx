@@ -1,3 +1,6 @@
+"use client"
+
+import { useState } from "react"
 import { Sidebar } from "@/components/sidebar"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -101,6 +104,25 @@ const getStatusIcon = (status: string) => {
 }
 
 export default function DonationsPage() {
+  const [search, setSearch] = useState("")
+  const [statusFilter, setStatusFilter] = useState("")
+  const [typeFilter, setTypeFilter] = useState("")
+
+  const countByStatus = (status: string) => donations.filter((d) => d.status === status).length
+
+  const query = search.trim().toLowerCase()
+  const filteredDonations = donations.filter((d) => {
+    const matchesSearch =
+      !query ||
+      d.donor.toLowerCase().includes(query) ||
+      d.description.toLowerCase().includes(query) ||
+      d.referenceNumber.toLowerCase().includes(query) ||
+      d.paymentMethod.toLowerCase().includes(query)
+    const matchesStatus = !statusFilter || statusFilter === "all" || d.status === statusFilter
+    const matchesType = !typeFilter || typeFilter === "all" || d.type === typeFilter
+    return matchesSearch && matchesStatus && matchesType
+  })
+
   return (
     <div className="flex h-screen bg-background">
       <Sidebar />
@@ -121,28 +143,33 @@ export default function DonationsPage() {
           <div className="flex items-center gap-4 mb-6">
             <div className="relative flex-1 max-w-md">
               <Search className="absolute right-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
-              <Input placeholder="جستجو در حمایت‌ها..." className="pr-10" />
+              <Input
+                placeholder="جستجو در حمایت‌ها..."
+                className="pr-10"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
             </div>
-            <Select>
+            <Select value={statusFilter} onValueChange={setStatusFilter}>
               <SelectTrigger className="w-40">
                 <SelectValue placeholder="وضعیت" />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">همه</SelectItem>
-                <SelectItem value="completed">تکمیل شده</SelectItem>
-                <SelectItem value="pending">در انتظار</SelectItem>
-                <SelectItem value="cancelled">لغو شده</SelectItem>
-                <SelectItem value="reviewing">در حال بررسی</SelectItem>
+                <SelectItem value="تکمیل شده">تکمیل شده</SelectItem>
+                <SelectItem value="در انتظار">در انتظار</SelectItem>
+                <SelectItem value="لغو شده">لغو شده</SelectItem>
+                <SelectItem value="در حال بررسی">در حال بررسی</SelectItem>
               </SelectContent>
             </Select>
-            <Select>
+            <Select value={typeFilter} onValueChange={setTypeFilter}>
               <SelectTrigger className="w-40">
                 <SelectValue placeholder="نوع" />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">همه</SelectItem>
-                <SelectItem value="one-time">یکبار</SelectItem>
-                <SelectItem value="monthly">ماهانه</SelectItem>
+                <SelectItem value="یکبار">یکبار</SelectItem>
+                <SelectItem value="ماهانه">ماهانه</SelectItem>
               </SelectContent>
             </Select>
           </div>
@@ -154,7 +181,7 @@ export default function DonationsPage() {
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-sm text-green-600 font-medium">تکمیل شده</p>
-                    <p className="text-2xl font-bold text-green-700">2</p>
+                    <p className="text-2xl font-bold text-green-700">{countByStatus("تکمیل شده")}</p>
                   </div>
                   <Check className="h-8 w-8 text-green-500" />
                 </div>
@@ -165,7 +192,7 @@ export default function DonationsPage() {
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-sm text-yellow-600 font-medium">در انتظار</p>
-                    <p className="text-2xl font-bold text-yellow-700">1</p>
+                    <p className="text-2xl font-bold text-yellow-700">{countByStatus("در انتظار")}</p>
                   </div>
                   <Clock className="h-8 w-8 text-yellow-500" />
                 </div>
@@ -176,7 +203,7 @@ export default function DonationsPage() {
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-sm text-blue-600 font-medium">در حال بررسی</p>
-                    <p className="text-2xl font-bold text-blue-700">1</p>
+                    <p className="text-2xl font-bold text-blue-700">{countByStatus("در حال بررسی")}</p>
                   </div>
                   <AlertCircle className="h-8 w-8 text-blue-500" />
                 </div>
@@ -187,7 +214,7 @@ export default function DonationsPage() {
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-sm text-red-600 font-medium">لغو شده</p>
-                    <p className="text-2xl font-bold text-red-700">1</p>
+                    <p className="text-2xl font-bold text-red-700">{countByStatus("لغو شده")}</p>
                   </div>
                   <X className="h-8 w-8 text-red-500" />
                 </div>
@@ -199,7 +226,7 @@ export default function DonationsPage() {
         <Card className="shadow-sm">
           <CardHeader className="pb-4">
             <CardTitle className="text-xl font-semibold">فهرست حمایت‌ها</CardTitle>
-            <p className="text-sm text-muted-foreground mt-1">مجموع {donations.length} حمایت</p>
+            <p className="text-sm text-muted-foreground mt-1">مجموع {filteredDonations.length} حمایت</p>
           </CardHeader>
           <CardContent>
             <div className="overflow-x-auto">
@@ -216,7 +243,14 @@ export default function DonationsPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {donations.map((donation) => (
+                  {filteredDonations.length === 0 && (
+                    <tr>
+                      <td colSpan={7} className="p-8 text-center text-muted-foreground">
+                        حمایتی با این مشخصات پیدا نشد
+                      </td>
+                    </tr>
+                  )}
+                  {filteredDonations.map((donation) => (
                     <tr key={donation.id} className="border-b border-border hover:bg-muted/50 transition-colors">
                       <td className="p-3">
                         <div className="flex items-center gap-3">
@@ -270,7 +304,7 @@ export default function DonationsPage() {
 
             {/* Pagination */}
             <div className="flex items-center justify-between mt-6">
-              <div className="text-sm text-muted-foreground">نمایش 1 تا 5 از 5 نتیجه</div>
+              <div className="text-sm text-muted-foreground">نمایش {filteredDonations.length} از {donations.length} نتیجه</div>
               <div className="flex items-center gap-2">
                 <Button variant="outline" size="sm" disabled>
                   قبلی

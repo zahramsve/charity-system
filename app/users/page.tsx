@@ -1,9 +1,13 @@
+"use client"
+
+import { useState } from "react"
 import { Sidebar } from "@/components/sidebar"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Search, Plus, Edit, Trash2, Mail, Phone } from "lucide-react"
 
 const users = [
@@ -54,6 +58,22 @@ const users = [
 ]
 
 export default function UsersPage() {
+  const [search, setSearch] = useState("")
+  const [roleFilter, setRoleFilter] = useState("")
+  const [statusFilter, setStatusFilter] = useState("")
+
+  const query = search.trim().toLowerCase()
+  const filteredUsers = users.filter((u) => {
+    const matchesSearch =
+      !query ||
+      u.name.toLowerCase().includes(query) ||
+      u.email.toLowerCase().includes(query) ||
+      u.phone.includes(query)
+    const matchesRole = !roleFilter || roleFilter === "all" || u.role === roleFilter
+    const matchesStatus = !statusFilter || statusFilter === "all" || u.status === statusFilter
+    return matchesSearch && matchesRole && matchesStatus
+  })
+
   return (
     <div className="flex h-screen bg-background">
       <Sidebar />
@@ -74,16 +94,40 @@ export default function UsersPage() {
           <div className="flex items-center gap-4 mb-6">
             <div className="relative flex-1 max-w-md">
               <Search className="absolute right-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
-              <Input placeholder="جستجو در کاربران..." className="pr-10" />
+              <Input
+                placeholder="جستجو در کاربران..."
+                className="pr-10"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
             </div>
-            <Button variant="outline">فیلتر</Button>
+            <Select value={roleFilter} onValueChange={setRoleFilter}>
+              <SelectTrigger className="w-40">
+                <SelectValue placeholder="نقش" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">همه</SelectItem>
+                <SelectItem value="مدیر">مدیر</SelectItem>
+                <SelectItem value="خیر">خیر</SelectItem>
+              </SelectContent>
+            </Select>
+            <Select value={statusFilter} onValueChange={setStatusFilter}>
+              <SelectTrigger className="w-40">
+                <SelectValue placeholder="وضعیت" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">همه</SelectItem>
+                <SelectItem value="فعال">فعال</SelectItem>
+                <SelectItem value="غیرفعال">غیرفعال</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
         </div>
 
         <Card className="shadow-sm">
           <CardHeader className="pb-4">
             <CardTitle className="text-xl font-semibold">فهرست کاربران</CardTitle>
-            <p className="text-sm text-muted-foreground mt-1">مجموع {users.length} کاربر</p>
+            <p className="text-sm text-muted-foreground mt-1">مجموع {filteredUsers.length} کاربر</p>
           </CardHeader>
           <CardContent>
             <div className="overflow-x-auto">
@@ -100,7 +144,14 @@ export default function UsersPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {users.map((user) => (
+                  {filteredUsers.length === 0 && (
+                    <tr>
+                      <td colSpan={7} className="p-8 text-center text-muted-foreground">
+                        کاربری با این مشخصات پیدا نشد
+                      </td>
+                    </tr>
+                  )}
+                  {filteredUsers.map((user) => (
                     <tr key={user.id} className="border-b border-border hover:bg-muted/50 transition-colors">
                       <td className="p-3">
                         <div className="flex items-center gap-3">
