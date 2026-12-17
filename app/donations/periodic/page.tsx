@@ -9,48 +9,12 @@ import { Input } from "@/components/ui/input"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Search, Plus, Eye, Pause, Play, Calendar, RefreshCw } from "lucide-react"
-
-const periodicDonations = [
-  {
-    id: 1,
-    donor: "فاطمه احمدی",
-    donorAvatar: "/persian-woman.jpg",
-    amount: 500000,
-    frequency: "ماهانه",
-    status: "فعال",
-    description: "حمایت ماهانه از کودکان یتیم",
-    startDate: "1403/03/01",
-    nextPayment: "1403/07/01",
-    totalPaid: 2000000,
-    paymentsCount: 4,
-  },
-  {
-    id: 2,
-    donor: "علی رضایی",
-    donorAvatar: "/persian-man.jpg",
-    amount: 300000,
-    frequency: "ماهانه",
-    status: "متوقف",
-    description: "کمک به خانواده‌های نیازمند",
-    startDate: "1403/02/15",
-    nextPayment: "-",
-    totalPaid: 1500000,
-    paymentsCount: 5,
-  },
-  {
-    id: 3,
-    donor: "مریم حسینی",
-    donorAvatar: "/persian-woman.jpg",
-    amount: 750000,
-    frequency: "دو ماهه",
-    status: "فعال",
-    description: "حمایت از پروژه‌های آموزشی",
-    startDate: "1403/04/01",
-    nextPayment: "1403/08/01",
-    totalPaid: 1500000,
-    paymentsCount: 2,
-  },
-]
+import { toast } from "sonner"
+import { DetailsDialog } from "@/components/details-dialog"
+import { PeriodicFormDialog, type PeriodicFormValues } from "@/components/forms/periodic-form-dialog"
+import { useData } from "@/lib/data-store"
+import { addPersianMonths, todayPersian } from "@/lib/persian-date"
+import { MONTHS_PER_PERIOD, type PeriodicDonation } from "@/lib/types"
 
 const getStatusColor = (status: string) => {
   switch (status) {
@@ -65,13 +29,36 @@ const getStatusColor = (status: string) => {
   }
 }
 
-const monthsPerPeriod: Record<string, number> = {
-  ماهانه: 1,
-  "دو ماهه": 2,
-  "سه ماهه": 3,
-}
-
 export default function PeriodicDonationsPage() {
+  const { periodicDonations, users, addItem, updateItem } = useData()
+  const [formOpen, setFormOpen] = useState(false)
+  const [viewingDonation, setViewingDonation] = useState<PeriodicDonation | undefined>()
+
+  const handleCreate = (values: PeriodicFormValues) => {
+    addItem("periodicDonations", {
+      ...values,
+      donorAvatar: users.find((u) => u.name === values.donor)?.avatar,
+      status: "فعال",
+      // The first payment is due on the start date
+      nextPayment: values.startDate,
+      totalPaid: 0,
+      paymentsCount: 0,
+    })
+    toast.success(`حمایت دوره‌ای ${values.donor} ثبت شد`)
+    setFormOpen(false)
+  }
+
+  const toggleStatus = (donation: PeriodicDonation) => {
+    if (donation.status === "فعال") {
+      updateItem("periodicDonations", donation.id, { status: "متوقف", nextPayment: "-" })
+      toast.success(`حمایت دوره‌ای ${donation.donor} متوقف شد`)
+    } else {
+      const nextPayment = addPersianMonths(todayPersian(), MONTHS_PER_PERIOD[donation.frequency])
+      updateItem("periodicDonations", donation.id, { status: "فعال", nextPayment })
+      toast.success(`حمایت دوره‌ای ${donation.donor} فعال شد`)
+    }
+  }
+
   const [search, setSearch] = useState("")
   const [statusFilter, setStatusFilter] = useState("")
   const [frequencyFilter, setFrequencyFilter] = useState("")
@@ -89,7 +76,7 @@ export default function PeriodicDonationsPage() {
   const pausedCount = periodicDonations.filter((d) => d.status === "متوقف").length
   // Normalise each active donation to a monthly amount (e.g. bimonthly 750,000 => 375,000 per month)
   const monthlyIncome = activeDonations.reduce(
-    (sum, d) => sum + d.amount / (monthsPerPeriod[d.frequency] ?? 1),
+    (sum, d) => sum + d.amount / (MONTHS_PER_PERIOD[d.frequency] ?? 1),
     0,
   )
 
@@ -104,7 +91,7 @@ export default function PeriodicDonationsPage() {
               <h1 className="text-3xl font-bold text-foreground mb-2">حمایت دوره‌ای</h1>
               <p className="text-muted-foreground text-lg">مدیریت حمایت‌های ماهانه و دوره‌ای</p>
             </div>
-            <Button className="gap-2">
+            <Button className="gap-2" onClick={() => setFormOpen(true)}>
               <Plus className="h-4 w-4" />
               تنظیم حمایت دوره‌ای
             </Button>
@@ -246,7 +233,12 @@ export default function PeriodicDonationsPage() {
                       </td>
                       <td className="p-3">
                         <div className="flex items-center gap-2">
-                          <Button size="sm" variant="outline" className="text-xs bg-transparent">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="text-xs bg-transparent"
+                            onClick={() => setViewingDonation(donation)}
+                          >
                             <Eye className="h-3 w-3 ml-1" />
                             مشاهده
                           </Button>
@@ -256,6 +248,7 @@ export default function PeriodicDonationsPage() {
                             className={`text-xs bg-transparent ${
                               donation.status === "فعال" ? "text-red-600" : "text-green-600"
                             }`}
+                            onClick={() => toggleStatus(donation)}
                           >
                             {donation.status === "فعال" ? (
                               <>
@@ -279,6 +272,34 @@ export default function PeriodicDonationsPage() {
           </CardContent>
         </Card>
       </main>
+
+      <PeriodicFormDialog
+        open={formOpen}
+        onOpenChange={setFormOpen}
+        donorNames={users.map((u) => u.name)}
+        onSubmit={handleCreate}
+      />
+
+      <DetailsDialog
+        open={viewingDonation !== undefined}
+        onOpenChange={(open) => !open && setViewingDonation(undefined)}
+        title={`حمایت دوره‌ای ${viewingDonation?.donor ?? ""}`}
+        rows={
+          viewingDonation
+            ? [
+                ["خیر", viewingDonation.donor],
+                ["مبلغ هر دوره", `${viewingDonation.amount.toLocaleString()} تومان`],
+                ["دوره", viewingDonation.frequency],
+                ["وضعیت", viewingDonation.status],
+                ["تاریخ شروع", viewingDonation.startDate],
+                ["پرداخت بعدی", viewingDonation.nextPayment],
+                ["کل پرداختی", `${viewingDonation.totalPaid.toLocaleString()} تومان`],
+                ["تعداد پرداخت", `${viewingDonation.paymentsCount} پرداخت`],
+                ["توضیحات", viewingDonation.description],
+              ]
+            : []
+        }
+      />
     </div>
   )
 }

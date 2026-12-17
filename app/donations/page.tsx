@@ -9,69 +9,12 @@ import { Input } from "@/components/ui/input"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Search, Plus, Eye, Edit, Check, X, Clock, AlertCircle } from "lucide-react"
-
-const donations = [
-  {
-    id: 1,
-    donor: "احمد محمدی",
-    donorAvatar: "/persian-man.jpg",
-    amount: 500000,
-    type: "یکبار",
-    status: "تکمیل شده",
-    description: "کمک به خانواده نیازمند",
-    date: "1403/06/15",
-    paymentMethod: "کارت بانکی",
-    referenceNumber: "TXN001",
-  },
-  {
-    id: 2,
-    donor: "فاطمه احمدی",
-    donorAvatar: "/persian-woman.jpg",
-    amount: 1000000,
-    type: "ماهانه",
-    status: "در انتظار",
-    description: "حمایت از پروژه آموزشی",
-    date: "1403/06/14",
-    paymentMethod: "انتقال بانکی",
-    referenceNumber: "TXN002",
-  },
-  {
-    id: 3,
-    donor: "علی رضایی",
-    donorAvatar: "/persian-man.jpg",
-    amount: 250000,
-    type: "یکبار",
-    status: "تکمیل شده",
-    description: "کمک ماهانه",
-    date: "1403/06/13",
-    paymentMethod: "کیف پول",
-    referenceNumber: "TXN003",
-  },
-  {
-    id: 4,
-    donor: "مریم حسینی",
-    donorAvatar: "/persian-woman.jpg",
-    amount: 750000,
-    type: "ماهانه",
-    status: "لغو شده",
-    description: "حمایت از کودکان یتیم",
-    date: "1403/06/12",
-    paymentMethod: "کارت بانکی",
-    referenceNumber: "TXN004",
-  },
-  {
-    id: 5,
-    donor: "حسن کریمی",
-    donorAvatar: "/persian-man.jpg",
-    amount: 300000,
-    type: "یکبار",
-    status: "در حال بررسی",
-    description: "کمک به سیل‌زدگان",
-    date: "1403/06/11",
-    paymentMethod: "انتقال بانکی",
-    referenceNumber: "TXN005",
-  },
-]
+import { toast } from "sonner"
+import { DetailsDialog } from "@/components/details-dialog"
+import { DonationFormDialog, type DonationFormValues } from "@/components/forms/donation-form-dialog"
+import { nextReferenceNumber, useData } from "@/lib/data-store"
+import { todayPersian } from "@/lib/persian-date"
+import type { Donation } from "@/lib/types"
 
 const getStatusColor = (status: string) => {
   switch (status) {
@@ -104,6 +47,39 @@ const getStatusIcon = (status: string) => {
 }
 
 export default function DonationsPage() {
+  const { donations, transactions, users, addItem, updateItem } = useData()
+  const [formOpen, setFormOpen] = useState(false)
+  const [editingDonation, setEditingDonation] = useState<Donation | undefined>()
+  const [viewingDonation, setViewingDonation] = useState<Donation | undefined>()
+
+  const openCreate = () => {
+    setEditingDonation(undefined)
+    setFormOpen(true)
+  }
+
+  const openEdit = (donation: Donation) => {
+    setViewingDonation(undefined)
+    setEditingDonation(donation)
+    setFormOpen(true)
+  }
+
+  const handleSubmit = (values: DonationFormValues) => {
+    const donorAvatar = users.find((u) => u.name === values.donor)?.avatar
+    if (editingDonation) {
+      updateItem("donations", editingDonation.id, { ...values, donorAvatar })
+      toast.success(`حمایت ${editingDonation.referenceNumber} ویرایش شد`)
+    } else {
+      const created = addItem("donations", {
+        ...values,
+        donorAvatar,
+        date: todayPersian(),
+        referenceNumber: nextReferenceNumber({ donations, transactions }),
+      })
+      toast.success(`حمایت ${created.referenceNumber} ثبت شد`)
+    }
+    setFormOpen(false)
+  }
+
   const [search, setSearch] = useState("")
   const [statusFilter, setStatusFilter] = useState("")
   const [typeFilter, setTypeFilter] = useState("")
@@ -134,7 +110,7 @@ export default function DonationsPage() {
               <h1 className="text-3xl font-bold text-foreground mb-2">حمایت ها</h1>
               <p className="text-muted-foreground text-lg">مدیریت کمک‌ها و حمایت‌های مالی</p>
             </div>
-            <Button className="gap-2">
+            <Button className="gap-2" onClick={openCreate}>
               <Plus className="h-4 w-4" />
               ثبت حمایت جدید
             </Button>
@@ -286,11 +262,21 @@ export default function DonationsPage() {
                       <td className="p-3 text-muted-foreground text-sm">{donation.date}</td>
                       <td className="p-3">
                         <div className="flex items-center gap-2">
-                          <Button size="sm" variant="outline" className="text-xs bg-transparent">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="text-xs bg-transparent"
+                            onClick={() => setViewingDonation(donation)}
+                          >
                             <Eye className="h-3 w-3 ml-1" />
                             مشاهده
                           </Button>
-                          <Button size="sm" variant="outline" className="text-xs bg-transparent">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="text-xs bg-transparent"
+                            onClick={() => openEdit(donation)}
+                          >
                             <Edit className="h-3 w-3 ml-1" />
                             ویرایش
                           </Button>
@@ -320,6 +306,47 @@ export default function DonationsPage() {
           </CardContent>
         </Card>
       </main>
+
+      <DonationFormDialog
+        open={formOpen}
+        onOpenChange={setFormOpen}
+        donation={editingDonation}
+        donorNames={users.map((u) => u.name)}
+        onSubmit={handleSubmit}
+      />
+
+      <DetailsDialog
+        open={viewingDonation !== undefined}
+        onOpenChange={(open) => !open && setViewingDonation(undefined)}
+        title={`جزئیات حمایت ${viewingDonation?.referenceNumber ?? ""}`}
+        rows={
+          viewingDonation
+            ? [
+                ["خیر", viewingDonation.donor],
+                ["مبلغ", `${viewingDonation.amount.toLocaleString()} تومان`],
+                ["نوع", viewingDonation.type],
+                [
+                  "وضعیت",
+                  <Badge key="status" className={`text-xs ${getStatusColor(viewingDonation.status)}`}>
+                    {viewingDonation.status}
+                  </Badge>,
+                ],
+                ["روش پرداخت", viewingDonation.paymentMethod],
+                ["تاریخ", viewingDonation.date],
+                ["شماره پیگیری", viewingDonation.referenceNumber],
+                ["توضیحات", viewingDonation.description],
+              ]
+            : []
+        }
+        actions={
+          viewingDonation && (
+            <Button className="gap-2" onClick={() => openEdit(viewingDonation)}>
+              <Edit className="h-4 w-4" />
+              ویرایش
+            </Button>
+          )
+        }
+      />
     </div>
   )
 }

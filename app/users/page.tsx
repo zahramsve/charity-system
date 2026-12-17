@@ -9,55 +9,48 @@ import { Input } from "@/components/ui/input"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Search, Plus, Edit, Trash2, Mail, Phone } from "lucide-react"
-
-const users = [
-  {
-    id: 1,
-    name: "احمد محمدی",
-    email: "ahmad@example.com",
-    phone: "09123456789",
-    role: "مدیر",
-    status: "فعال",
-    joinDate: "1403/03/15",
-    totalDonations: 2500000,
-    avatar: "/persian-man.jpg",
-  },
-  {
-    id: 2,
-    name: "فاطمه احمدی",
-    email: "fateme@example.com",
-    phone: "09123456788",
-    role: "خیر",
-    status: "فعال",
-    joinDate: "1403/04/20",
-    totalDonations: 1500000,
-    avatar: "/persian-woman.jpg",
-  },
-  {
-    id: 3,
-    name: "علی رضایی",
-    email: "ali@example.com",
-    phone: "09123456787",
-    role: "خیر",
-    status: "فعال",
-    joinDate: "1403/05/10",
-    totalDonations: 750000,
-    avatar: "/persian-man.jpg",
-  },
-  {
-    id: 4,
-    name: "مریم حسینی",
-    email: "maryam@example.com",
-    phone: "09123456786",
-    role: "خیر",
-    status: "غیرفعال",
-    joinDate: "1403/02/05",
-    totalDonations: 500000,
-    avatar: "/persian-woman.jpg",
-  },
-]
+import { toast } from "sonner"
+import { ConfirmDialog } from "@/components/confirm-dialog"
+import { UserFormDialog, type UserFormValues } from "@/components/forms/user-form-dialog"
+import { useData } from "@/lib/data-store"
+import { todayPersian } from "@/lib/persian-date"
+import type { User } from "@/lib/types"
 
 export default function UsersPage() {
+  const { users, addItem, updateItem, removeItem } = useData()
+  const [formOpen, setFormOpen] = useState(false)
+  const [editingUser, setEditingUser] = useState<User | undefined>()
+  const [deletingUser, setDeletingUser] = useState<User | undefined>()
+
+  const openCreate = () => {
+    setEditingUser(undefined)
+    setFormOpen(true)
+  }
+
+  const openEdit = (user: User) => {
+    setEditingUser(user)
+    setFormOpen(true)
+  }
+
+  const handleSubmit = (values: UserFormValues) => {
+    if (editingUser) {
+      updateItem("users", editingUser.id, values)
+      toast.success(`اطلاعات ${values.name} ویرایش شد`)
+    } else {
+      addItem("users", { ...values, joinDate: todayPersian(), totalDonations: 0 })
+      toast.success(`${values.name} به کاربران اضافه شد`)
+    }
+    setFormOpen(false)
+  }
+
+  const handleDelete = () => {
+    if (!deletingUser) return
+    removeItem("users", deletingUser.id)
+    toast.success(`${deletingUser.name} حذف شد`)
+  }
+
+  const takenEmails = users.filter((u) => u.id !== editingUser?.id).map((u) => u.email.toLowerCase())
+
   const [search, setSearch] = useState("")
   const [roleFilter, setRoleFilter] = useState("")
   const [statusFilter, setStatusFilter] = useState("")
@@ -85,7 +78,7 @@ export default function UsersPage() {
               <h1 className="text-3xl font-bold text-foreground mb-2">کاربران</h1>
               <p className="text-muted-foreground text-lg">مدیریت کاربران و خیرین سیستم</p>
             </div>
-            <Button className="gap-2">
+            <Button className="gap-2" onClick={openCreate}>
               <Plus className="h-4 w-4" />
               افزودن کاربر جدید
             </Button>
@@ -192,7 +185,12 @@ export default function UsersPage() {
                       <td className="p-3 font-semibold text-green-600">{user.totalDonations.toLocaleString()} تومان</td>
                       <td className="p-3">
                         <div className="flex items-center gap-2">
-                          <Button size="sm" variant="outline" className="text-xs bg-transparent">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="text-xs bg-transparent"
+                            onClick={() => openEdit(user)}
+                          >
                             <Edit className="h-3 w-3 ml-1" />
                             ویرایش
                           </Button>
@@ -200,6 +198,7 @@ export default function UsersPage() {
                             size="sm"
                             variant="outline"
                             className="text-xs text-red-600 hover:text-red-700 bg-transparent"
+                            onClick={() => setDeletingUser(user)}
                           >
                             <Trash2 className="h-3 w-3 ml-1" />
                             حذف
@@ -214,6 +213,24 @@ export default function UsersPage() {
           </CardContent>
         </Card>
       </main>
+
+      <UserFormDialog
+        open={formOpen}
+        onOpenChange={setFormOpen}
+        user={editingUser}
+        takenEmails={takenEmails}
+        onSubmit={handleSubmit}
+      />
+
+      <ConfirmDialog
+        open={deletingUser !== undefined}
+        onOpenChange={(open) => !open && setDeletingUser(undefined)}
+        title="حذف کاربر"
+        description={`آیا از حذف «${deletingUser?.name ?? ""}» مطمئن هستید؟ این کار قابل بازگشت نیست.`}
+        confirmLabel="حذف"
+        destructive
+        onConfirm={handleDelete}
+      />
     </div>
   )
 }

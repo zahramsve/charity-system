@@ -8,7 +8,11 @@ import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { Search, Download, FileText, BarChart3, TrendingUp, Calendar, Filter } from "lucide-react"
+import { Search, Download, FileText, BarChart3, TrendingUp, Calendar, FilterX } from "lucide-react"
+import { toast } from "sonner"
+import { DetailsDialog } from "@/components/details-dialog"
+import { downloadCsv } from "@/lib/export"
+import { todayPersian } from "@/lib/persian-date"
 import {
   XAxis,
   YAxis,
@@ -86,8 +90,31 @@ const CURRENT_YEAR = 1403
 const formatShort = (value: number) =>
   value >= 1000000 ? `${(value / 1000000).toFixed(1)}M` : `${Math.round(value / 1000)}K`
 
+type Report = (typeof monthlyReports)[number]
+
+const fileDate = () => todayPersian().replace(/\//g, "-")
+
+function exportReport(report: Report) {
+  downloadCsv(
+    `report-${report.id}-${report.date.replace(/\//g, "-")}`,
+    ["عنوان", "نوع", "وضعیت", "تاریخ", "کل کمک‌ها (تومان)", "تعداد خیرین", "تعداد تراکنش‌ها"],
+    [
+      [
+        report.title,
+        report.type,
+        report.status,
+        report.date,
+        report.totalDonations,
+        report.donorsCount,
+        report.transactionsCount,
+      ],
+    ],
+  )
+}
+
 export default function ReportsPage() {
   const [activeTab, setActiveTab] = useState("overview")
+  const [viewingReport, setViewingReport] = useState<Report | undefined>()
   const [search, setSearch] = useState("")
   const [typeFilter, setTypeFilter] = useState("")
   const [rangeFilter, setRangeFilter] = useState("")
@@ -109,6 +136,45 @@ export default function ReportsPage() {
       (rangeFilter === "last-year" && year === CURRENT_YEAR - 1)
     return matchesSearch && matchesType && matchesRange
   })
+  const hasFilters = Boolean(search || typeFilter || rangeFilter)
+  const clearFilters = () => {
+    setSearch("")
+    setTypeFilter("")
+    setRangeFilter("")
+  }
+
+  // Export what the current tab shows
+  const handleExport = () => {
+    if (activeTab === "donors") {
+      downloadCsv(
+        `top-donors-${fileDate()}`,
+        ["رتبه", "نام خیر", "کل مبلغ (تومان)", "تعداد کمک", "میانگین (تومان)"],
+        topDonors.map((d, index) => [index + 1, d.name, d.amount, d.donations, Math.round(d.amount / d.donations)]),
+      )
+    } else if (activeTab === "generated") {
+      downloadCsv(
+        `reports-${fileDate()}`,
+        ["عنوان", "نوع", "وضعیت", "تاریخ", "کل کمک‌ها (تومان)", "تعداد خیرین", "تعداد تراکنش‌ها"],
+        filteredReports.map((r) => [
+          r.title,
+          r.type,
+          r.status,
+          r.date,
+          r.totalDonations,
+          r.donorsCount,
+          r.transactionsCount,
+        ]),
+      )
+    } else {
+      downloadCsv(
+        `financial-report-${fileDate()}`,
+        ["ماه", "درآمد (تومان)", "هزینه (تومان)", "مانده (تومان)", "تعداد خیرین"],
+        monthlyTrends.map((m) => [m.month, m.donations, m.expenses, m.donations - m.expenses, m.donors]),
+      )
+    }
+    toast.success("فایل گزارش دانلود شد")
+  }
+
   const filteredDonors = topDonors.filter((d) => !query || d.name.toLowerCase().includes(query))
 
   const totalIncome = monthlyTrends.reduce((sum, m) => sum + m.donations, 0)
@@ -127,11 +193,16 @@ export default function ReportsPage() {
               <p className="text-muted-foreground text-lg">مشاهده و تحلیل گزارش‌های مالی و عملکرد</p>
             </div>
             <div className="flex items-center gap-3">
-              <Button variant="outline" className="gap-2 bg-transparent">
-                <Filter className="h-4 w-4" />
-                فیلتر پیشرفته
+              <Button
+                variant="outline"
+                className="gap-2 bg-transparent"
+                onClick={clearFilters}
+                disabled={!hasFilters}
+              >
+                <FilterX className="h-4 w-4" />
+                پاک کردن فیلترها
               </Button>
-              <Button className="gap-2">
+              <Button className="gap-2" onClick={handleExport}>
                 <Download className="h-4 w-4" />
                 خروجی گزارش
               </Button>
@@ -418,11 +489,24 @@ export default function ReportsPage() {
                           </td>
                           <td className="p-3">
                             <div className="flex items-center gap-2">
-                              <Button size="sm" variant="outline" className="text-xs bg-transparent">
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="text-xs bg-transparent"
+                                onClick={() => {
+                                  exportReport(report)
+                                  toast.success(`${report.title} دانلود شد`)
+                                }}
+                              >
                                 <Download className="h-3 w-3 ml-1" />
                                 دانلود
                               </Button>
-                              <Button size="sm" variant="outline" className="text-xs bg-transparent">
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="text-xs bg-transparent"
+                                onClick={() => setViewingReport(report)}
+                              >
                                 <FileText className="h-3 w-3 ml-1" />
                                 مشاهده
                               </Button>
@@ -438,6 +522,42 @@ export default function ReportsPage() {
           </TabsContent>
         </Tabs>
       </main>
+
+      <DetailsDialog
+        open={viewingReport !== undefined}
+        onOpenChange={(open) => !open && setViewingReport(undefined)}
+        title={viewingReport?.title ?? ""}
+        rows={
+          viewingReport
+            ? [
+                ["نوع", viewingReport.type],
+                ["وضعیت", viewingReport.status],
+                ["تاریخ", viewingReport.date],
+                ["کل کمک‌ها", `${viewingReport.totalDonations.toLocaleString()} تومان`],
+                ["تعداد خیرین", `${viewingReport.donorsCount} نفر`],
+                ["تعداد تراکنش‌ها", `${viewingReport.transactionsCount} تراکنش`],
+                [
+                  "میانگین هر کمک",
+                  `${Math.round(viewingReport.totalDonations / viewingReport.transactionsCount).toLocaleString()} تومان`,
+                ],
+              ]
+            : []
+        }
+        actions={
+          viewingReport && (
+            <Button
+              className="gap-2"
+              onClick={() => {
+                exportReport(viewingReport)
+                toast.success(`${viewingReport.title} دانلود شد`)
+              }}
+            >
+              <Download className="h-4 w-4" />
+              دانلود
+            </Button>
+          )
+        }
+      />
     </div>
   )
 }

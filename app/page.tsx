@@ -6,6 +6,12 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line, Area, AreaChart } from "recharts"
 import { TrendingUp, Users, Heart, DollarSign } from "lucide-react"
+import Link from "next/link"
+import { useState } from "react"
+import { DetailsDialog } from "@/components/details-dialog"
+import { useData } from "@/lib/data-store"
+import { comparePersianDatesDesc } from "@/lib/persian-date"
+import type { Donation } from "@/lib/types"
 
 // Sample data for charts
 const monthlyData = [
@@ -17,20 +23,15 @@ const monthlyData = [
   { month: "شهریور", donations: 3800000, donors: 28 },
 ]
 
-const recentDonations = [
-  { id: 1, donor: "احمد محمدی", amount: 500000, status: "تکمیل شده", date: "1403/06/15", type: "یکبار" },
-  { id: 2, donor: "فاطمه احمدی", amount: 1000000, status: "در انتظار", date: "1403/06/14", type: "ماهانه" },
-  { id: 3, donor: "علی رضایی", amount: 250000, status: "تکمیل شده", date: "1403/06/13", type: "یکبار" },
-  { id: 4, donor: "مریم حسینی", amount: 750000, status: "تکمیل شده", date: "1403/06/12", type: "ماهانه" },
-]
-
 export default function Dashboard() {
-  const totalDonationsCount = recentDonations.length
-  const newDonationsCount = recentDonations.filter((d) => d.status === "در انتظار").length
-  const totalAmount = recentDonations
-    .filter((d) => d.status === "تکمیل شده")
-    .reduce((sum, d) => sum + d.amount, 0)
-  const activeDonorsCount = new Set(recentDonations.map((d) => d.donor)).size
+  const { donations } = useData()
+  const [viewingDonation, setViewingDonation] = useState<Donation | undefined>()
+
+  const recentDonations = [...donations].sort((a, b) => comparePersianDatesDesc(a.date, b.date)).slice(0, 4)
+  const totalDonationsCount = donations.length
+  const newDonationsCount = donations.filter((d) => d.status === "در انتظار").length
+  const totalAmount = donations.filter((d) => d.status === "تکمیل شده").reduce((sum, d) => sum + d.amount, 0)
+  const activeDonorsCount = new Set(donations.filter((d) => d.status !== "لغو شده").map((d) => d.donor)).size
 
   return (
     <div className="flex h-screen bg-background">
@@ -171,8 +172,8 @@ export default function Dashboard() {
                 <CardTitle className="text-xl font-semibold">آخرین کمک‌ها</CardTitle>
                 <p className="text-sm text-muted-foreground mt-1">فهرست جدیدترین کمک‌های دریافتی</p>
               </div>
-              <Button variant="outline" size="sm">
-                مشاهده همه
+              <Button variant="outline" size="sm" asChild>
+                <Link href="/donations">مشاهده همه</Link>
               </Button>
             </div>
           </CardHeader>
@@ -209,7 +210,12 @@ export default function Dashboard() {
                       </td>
                       <td className="p-3 text-muted-foreground">{donation.date}</td>
                       <td className="p-3">
-                        <Button size="sm" variant="outline" className="text-xs bg-transparent">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="text-xs bg-transparent"
+                          onClick={() => setViewingDonation(donation)}
+                        >
                           جزئیات
                         </Button>
                       </td>
@@ -221,6 +227,30 @@ export default function Dashboard() {
           </CardContent>
         </Card>
       </main>
+
+      <DetailsDialog
+        open={viewingDonation !== undefined}
+        onOpenChange={(open) => !open && setViewingDonation(undefined)}
+        title={`جزئیات حمایت ${viewingDonation?.referenceNumber ?? ""}`}
+        rows={
+          viewingDonation
+            ? [
+                ["خیر", viewingDonation.donor],
+                ["مبلغ", `${viewingDonation.amount.toLocaleString()} تومان`],
+                ["نوع", viewingDonation.type],
+                ["وضعیت", viewingDonation.status],
+                ["روش پرداخت", viewingDonation.paymentMethod],
+                ["تاریخ", viewingDonation.date],
+                ["توضیحات", viewingDonation.description],
+              ]
+            : []
+        }
+        actions={
+          <Button asChild>
+            <Link href="/donations">رفتن به حمایت‌ها</Link>
+          </Button>
+        }
+      />
     </div>
   )
 }

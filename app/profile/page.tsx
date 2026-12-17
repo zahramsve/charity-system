@@ -1,27 +1,20 @@
+"use client"
+
+import { useEffect, useState, type FormEvent } from "react"
 import { Sidebar } from "@/components/sidebar"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Separator } from "@/components/ui/separator"
+import { TextField } from "@/components/form-fields"
 import { Edit, Save, X, Mail, Phone, Calendar, MapPin, IdCard } from "lucide-react"
+import { toast } from "sonner"
+import { useData } from "@/lib/data-store"
+import type { Profile } from "@/lib/types"
+import { isValidEmail, isValidMobile, isValidNationalId, normalizeDigits, type FormErrors } from "@/lib/validation"
 
-const userProfile = {
-  id: 1,
-  name: "احمد محمدی",
-  email: "ahmad@example.com",
-  phone: "09123456789",
-  role: "مدیر",
-  status: "فعال",
-  joinDate: "1403/03/15",
-  totalDonations: 2500000,
-  donationsCount: 15,
-  address: "تهران، خیابان ولیعصر، پلاک 123",
-  nationalId: "0123456789",
-  avatar: "/persian-man-profile.jpg",
-}
+type EditableFields = Pick<Profile, "name" | "email" | "phone" | "nationalId" | "address">
 
 const recentActivity = [
   { id: 1, action: "کمک مالی", amount: 500000, date: "1403/06/15" },
@@ -29,7 +22,55 @@ const recentActivity = [
   { id: 3, action: "کمک مالی", amount: 1000000, date: "1403/06/05" },
 ]
 
+const pickEditable = (profile: Profile): EditableFields => ({
+  name: profile.name,
+  email: profile.email,
+  phone: profile.phone,
+  nationalId: profile.nationalId,
+  address: profile.address,
+})
+
 export default function ProfilePage() {
+  const { profile: userProfile, updateProfile, loaded } = useData()
+  const [editing, setEditing] = useState(false)
+  const [form, setForm] = useState<EditableFields>(() => pickEditable(userProfile))
+  const [errors, setErrors] = useState<FormErrors<EditableFields>>({})
+
+  // Show saved data once it has loaded from the browser
+  useEffect(() => {
+    if (loaded && !editing) setForm(pickEditable(userProfile))
+  }, [loaded, userProfile, editing])
+
+  const setField = (field: keyof EditableFields) => (value: string) => setForm((f) => ({ ...f, [field]: value }))
+
+  const handleCancel = () => {
+    setForm(pickEditable(userProfile))
+    setErrors({})
+    setEditing(false)
+  }
+
+  const handleSave = (event: FormEvent) => {
+    event.preventDefault()
+    const next: FormErrors<EditableFields> = {}
+    if (!form.name.trim()) next.name = "نام را وارد کنید"
+    if (!isValidEmail(form.email)) next.email = "ایمیل معتبر نیست"
+    if (!isValidMobile(form.phone)) next.phone = "شماره موبایل باید ۱۱ رقم و با ۰۹ شروع شود"
+    if (!isValidNationalId(form.nationalId)) next.nationalId = "کد ملی معتبر نیست"
+    if (!form.address.trim()) next.address = "آدرس را وارد کنید"
+    setErrors(next)
+    if (Object.keys(next).length > 0) return
+
+    updateProfile({
+      name: form.name.trim(),
+      email: form.email.trim().toLowerCase(),
+      phone: normalizeDigits(form.phone.trim()),
+      nationalId: normalizeDigits(form.nationalId.trim()),
+      address: form.address.trim(),
+    })
+    setEditing(false)
+    toast.success("اطلاعات پروفایل ذخیره شد")
+  }
+
   return (
     <div className="flex h-screen bg-background">
       <Sidebar />
@@ -47,10 +88,17 @@ export default function ProfilePage() {
               <CardHeader className="pb-4">
                 <div className="flex items-center justify-between">
                   <CardTitle className="text-xl font-semibold">اطلاعات شخصی</CardTitle>
-                  <Button variant="outline" size="sm" className="gap-2 bg-transparent">
-                    <Edit className="h-4 w-4" />
-                    ویرایش اطلاعات
-                  </Button>
+                  {!editing && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="gap-2 bg-transparent"
+                      onClick={() => setEditing(true)}
+                    >
+                      <Edit className="h-4 w-4" />
+                      ویرایش اطلاعات
+                    </Button>
+                  )}
                 </div>
               </CardHeader>
               <CardContent>
@@ -97,53 +145,68 @@ export default function ProfilePage() {
 
                 <Separator className="my-6" />
 
-                <div className="space-y-4">
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div>
-                      <Label htmlFor="name" className="text-sm font-medium">
-                        نام و نام خانوادگی
-                      </Label>
-                      <Input id="name" defaultValue={userProfile.name} className="mt-1" />
+                <form onSubmit={handleSave} noValidate>
+                  <fieldset disabled={!editing} className="space-y-4">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <TextField
+                        id="name"
+                        label="نام و نام خانوادگی"
+                        value={form.name}
+                        onChange={setField("name")}
+                        error={errors.name}
+                      />
+                      <TextField
+                        id="email"
+                        label="ایمیل"
+                        type="email"
+                        dir="ltr"
+                        value={form.email}
+                        onChange={setField("email")}
+                        error={errors.email}
+                      />
                     </div>
-                    <div>
-                      <Label htmlFor="email" className="text-sm font-medium">
-                        ایمیل
-                      </Label>
-                      <Input id="email" type="email" defaultValue={userProfile.email} className="mt-1" />
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <TextField
+                        id="phone"
+                        label="شماره تماس"
+                        inputMode="tel"
+                        dir="ltr"
+                        value={form.phone}
+                        onChange={setField("phone")}
+                        error={errors.phone}
+                      />
+                      <TextField
+                        id="nationalId"
+                        label="کد ملی"
+                        inputMode="numeric"
+                        dir="ltr"
+                        value={form.nationalId}
+                        onChange={setField("nationalId")}
+                        error={errors.nationalId}
+                      />
                     </div>
-                  </div>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div>
-                      <Label htmlFor="phone" className="text-sm font-medium">
-                        شماره تماس
-                      </Label>
-                      <Input id="phone" defaultValue={userProfile.phone} className="mt-1" />
-                    </div>
-                    <div>
-                      <Label htmlFor="nationalId" className="text-sm font-medium">
-                        کد ملی
-                      </Label>
-                      <Input id="nationalId" defaultValue={userProfile.nationalId} className="mt-1" />
-                    </div>
-                  </div>
-                  <div>
-                    <Label htmlFor="address" className="text-sm font-medium">
-                      آدرس
-                    </Label>
-                    <Input id="address" defaultValue={userProfile.address} className="mt-1" />
-                  </div>
-                </div>
+                    <TextField
+                      id="address"
+                      label="آدرس"
+                      value={form.address}
+                      onChange={setField("address")}
+                      error={errors.address}
+                    />
+                  </fieldset>
 
-                <div className="flex items-center gap-3 mt-6">
-                  <Button className="gap-2">
-                    <Save className="h-4 w-4" />
-                    ذخیره تغییرات
-                  </Button>
-                  <Button variant="outline" className="gap-2 bg-transparent">
-                    <X className="h-4 w-4" />
-                    انصراف
-                  </Button>
-                </div>
+                  {editing && (
+                    <div className="flex items-center gap-3 mt-6">
+                      <Button type="submit" className="gap-2">
+                        <Save className="h-4 w-4" />
+                        ذخیره تغییرات
+                      </Button>
+                      <Button type="button" variant="outline" className="gap-2 bg-transparent" onClick={handleCancel}>
+                        <X className="h-4 w-4" />
+                        انصراف
+                      </Button>
+                    </div>
+                  )}
+                </form>
               </CardContent>
             </Card>
           </div>

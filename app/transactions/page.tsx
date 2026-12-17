@@ -9,87 +9,13 @@ import { Input } from "@/components/ui/input"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Search, Plus, Eye, Download, ArrowUpRight, ArrowDownLeft, CreditCard, Banknote } from "lucide-react"
-
-const transactions = [
-  {
-    id: 1,
-    type: "دریافت",
-    amount: 500000,
-    status: "موفق",
-    description: "کمک احمد محمدی",
-    date: "1403/06/15",
-    time: "14:30",
-    referenceNumber: "TXN001",
-    paymentMethod: "کارت بانکی",
-    donor: "احمد محمدی",
-    donorAvatar: "/persian-man.jpg",
-  },
-  {
-    id: 2,
-    type: "دریافت",
-    amount: 1000000,
-    status: "در انتظار",
-    description: "حمایت فاطمه احمدی",
-    date: "1403/06/14",
-    time: "10:15",
-    referenceNumber: "TXN002",
-    paymentMethod: "انتقال بانکی",
-    donor: "فاطمه احمدی",
-    donorAvatar: "/persian-woman.jpg",
-  },
-  {
-    id: 3,
-    type: "دریافت",
-    amount: 250000,
-    status: "موفق",
-    description: "کمک علی رضایی",
-    date: "1403/06/13",
-    time: "16:45",
-    referenceNumber: "TXN003",
-    paymentMethod: "کیف پول",
-    donor: "علی رضایی",
-    donorAvatar: "/persian-man.jpg",
-  },
-  {
-    id: 4,
-    type: "پرداخت",
-    amount: 300000,
-    status: "موفق",
-    description: "کمک به خانواده نیازمند",
-    date: "1403/06/12",
-    time: "09:20",
-    referenceNumber: "TXN004",
-    paymentMethod: "انتقال بانکی",
-    donor: "سیستم",
-    donorAvatar: null,
-  },
-  {
-    id: 5,
-    type: "دریافت",
-    amount: 750000,
-    status: "ناموفق",
-    description: "کمک مریم حسینی",
-    date: "1403/06/11",
-    time: "11:30",
-    referenceNumber: "TXN005",
-    paymentMethod: "کارت بانکی",
-    donor: "مریم حسینی",
-    donorAvatar: "/persian-woman.jpg",
-  },
-  {
-    id: 6,
-    type: "دریافت",
-    amount: 400000,
-    status: "موفق",
-    description: "حمایت ماهانه",
-    date: "1403/06/10",
-    time: "13:15",
-    referenceNumber: "TXN006",
-    paymentMethod: "کارت بانکی",
-    donor: "حسن کریمی",
-    donorAvatar: "/persian-man.jpg",
-  },
-]
+import { toast } from "sonner"
+import { DetailsDialog } from "@/components/details-dialog"
+import { TransactionFormDialog, type TransactionFormValues } from "@/components/forms/transaction-form-dialog"
+import { nextReferenceNumber, useData } from "@/lib/data-store"
+import { downloadCsv } from "@/lib/export"
+import { currentTime, todayPersian } from "@/lib/persian-date"
+import type { Transaction } from "@/lib/types"
 
 const getStatusColor = (status: string) => {
   switch (status) {
@@ -139,6 +65,22 @@ const getPaymentMethodIcon = (method: string) => {
 }
 
 export default function TransactionsPage() {
+  const { transactions, donations, users, addItem } = useData()
+  const [formOpen, setFormOpen] = useState(false)
+  const [viewingTransaction, setViewingTransaction] = useState<Transaction | undefined>()
+
+  const handleCreate = (values: TransactionFormValues) => {
+    const created = addItem("transactions", {
+      ...values,
+      donorAvatar: users.find((u) => u.name === values.donor)?.avatar,
+      date: todayPersian(),
+      time: currentTime(),
+      referenceNumber: nextReferenceNumber({ donations, transactions }),
+    })
+    toast.success(`تراکنش ${created.referenceNumber} ثبت شد`)
+    setFormOpen(false)
+  }
+
   const [search, setSearch] = useState("")
   const [typeFilter, setTypeFilter] = useState("")
   const [statusFilter, setStatusFilter] = useState("")
@@ -165,6 +107,29 @@ export default function TransactionsPage() {
     .filter((t) => t.type === "پرداخت" && t.status === "موفق")
     .reduce((sum, t) => sum + t.amount, 0)
 
+  const handleExport = () => {
+    if (filteredTransactions.length === 0) {
+      toast.error("تراکنشی برای خروجی گرفتن وجود ندارد")
+      return
+    }
+    downloadCsv(
+      `transactions-${todayPersian().replace(/\//g, "-")}`,
+      ["شناسه", "نوع", "مبلغ (تومان)", "وضعیت", "کاربر", "روش پرداخت", "تاریخ", "ساعت", "توضیحات"],
+      filteredTransactions.map((t) => [
+        t.referenceNumber,
+        t.type,
+        t.amount,
+        t.status,
+        t.donor,
+        t.paymentMethod,
+        t.date,
+        t.time,
+        t.description,
+      ]),
+    )
+    toast.success(`${filteredTransactions.length} تراکنش در فایل Excel ذخیره شد`)
+  }
+
   const pendingTransactions = transactions.filter((t) => t.status === "در انتظار").length
   const failedTransactions = transactions.filter((t) => t.status === "ناموفق").length
 
@@ -180,11 +145,11 @@ export default function TransactionsPage() {
               <p className="text-muted-foreground text-lg">مدیریت تراکنش‌های مالی و پرداخت‌ها</p>
             </div>
             <div className="flex items-center gap-3">
-              <Button variant="outline" className="gap-2 bg-transparent">
+              <Button variant="outline" className="gap-2 bg-transparent" onClick={handleExport}>
                 <Download className="h-4 w-4" />
                 خروجی Excel
               </Button>
-              <Button className="gap-2">
+              <Button className="gap-2" onClick={() => setFormOpen(true)}>
                 <Plus className="h-4 w-4" />
                 تراکنش جدید
               </Button>
@@ -369,7 +334,12 @@ export default function TransactionsPage() {
                         <div className="text-xs text-muted-foreground">{transaction.time}</div>
                       </td>
                       <td className="p-3">
-                        <Button size="sm" variant="outline" className="text-xs bg-transparent">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="text-xs bg-transparent"
+                          onClick={() => setViewingTransaction(transaction)}
+                        >
                           <Eye className="h-3 w-3 ml-1" />
                           جزئیات
                         </Button>
@@ -398,6 +368,41 @@ export default function TransactionsPage() {
           </CardContent>
         </Card>
       </main>
+
+      <TransactionFormDialog
+        open={formOpen}
+        onOpenChange={setFormOpen}
+        donorNames={users.map((u) => u.name)}
+        onSubmit={handleCreate}
+      />
+
+      <DetailsDialog
+        open={viewingTransaction !== undefined}
+        onOpenChange={(open) => !open && setViewingTransaction(undefined)}
+        title={`جزئیات تراکنش ${viewingTransaction?.referenceNumber ?? ""}`}
+        rows={
+          viewingTransaction
+            ? [
+                ["نوع", viewingTransaction.type],
+                [
+                  "مبلغ",
+                  `${viewingTransaction.type === "دریافت" ? "+" : "-"}${viewingTransaction.amount.toLocaleString()} تومان`,
+                ],
+                [
+                  "وضعیت",
+                  <Badge key="status" className={`text-xs ${getStatusColor(viewingTransaction.status)}`}>
+                    {viewingTransaction.status}
+                  </Badge>,
+                ],
+                [viewingTransaction.type === "دریافت" ? "پرداخت‌کننده" : "گیرنده", viewingTransaction.donor],
+                ["روش پرداخت", viewingTransaction.paymentMethod],
+                ["تاریخ و ساعت", `${viewingTransaction.date} - ${viewingTransaction.time}`],
+                ["شماره پیگیری", viewingTransaction.referenceNumber],
+                ["توضیحات", viewingTransaction.description],
+              ]
+            : []
+        }
+      />
     </div>
   )
 }
